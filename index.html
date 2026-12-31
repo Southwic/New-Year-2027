@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Happy New Year 2027</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,500&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#t{position:fixed;left:0;width:100%;top:40%;transform:translateY(-50%);text-align:center;color:#f4f1ec;
+font:600 24px "Cormorant Garamond",Garamond,Georgia,serif;letter-spacing:.02em;text-shadow:0 0 6px #000,0 0 12px #000;white-space:nowrap}
+#from{position:fixed;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));
+color:#ffe3ad;font:italic 500 22px "Cormorant Garamond",Garamond,Georgia,serif;text-shadow:0 0 4px #000,0 0 10px #000}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas><canvas id="water"></canvas><canvas id="fx"></canvas>
+<div id="t" aria-live="polite"></div>
+<div id="from">From Louis</div>
+<script>
+const MESSAGE = "Happy New Year 2027"; // change the greeting here
+const LOOP = 23;                       // seconds per show
+const [bg, water, fx] = ["bg","water","fx"].map(id => document.getElementById(id));
+const b = bg.getContext("2d"), w = water.getContext("2d"), f = fx.getContext("2d");
+const label = document.getElementById("t");
+let W, H, S, D;
+const rnd = (a = 1, z = 0) => z + Math.random() * (a - z);
+const C = {ivory:"255,230,190", silver:"210,225,255", gold:"255,185,75", crimson:"255,35,95", coral:"255,75,60",
+  orange:"255,120,45", teal:"25,220,205", cyan:"25,185,255", blue:"60,110,255", purple:"175,75,255"};
+
+const sprites = {};
+for (const k in C) {
+  const c = document.createElement("canvas"); c.width = c.height = 32;
+  const x = c.getContext("2d"), g = x.createRadialGradient(16,16,0,16,16,16);
+  g.addColorStop(0, "rgba(255,255,255,1)");
+  g.addColorStop(.09, `rgba(${C[k]},1)`);
+  g.addColorStop(.4, `rgba(${C[k]},.18)`);
+  g.addColorStop(1, `rgba(${C[k]},0)`);
+  x.fillStyle = g; x.fillRect(0,0,32,32); sprites[k] = c;
+}
+
+function scene() {
+  D = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight; S = Math.min(W, H * .87);
+  for (const c of [bg, water, fx]) {
+    c.width = W * D; c.height = H * D;
+    c.getContext("2d").setTransform(D,0,0,D,0,0);
+  }
+  label.style.fontSize = Math.max(24, S * .058) + "px";
+  const sky = b.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,"#000"); sky.addColorStop(.8,"#05051a"); sky.addColorStop(1,"#02020a");
+  b.fillStyle = sky; b.fillRect(0,0,W,H);
+  const dot = (x,y,s,c) => { b.fillStyle = c; b.fillRect(x,y,s,s); };
+  for (let i = 0; i < W*H/4000; i++) dot(rnd(W), rnd(H*.7), rnd(1.8,.5), `rgba(170,190,255,${rnd(.55,.08)})`);
+  const deck = H*.775, shore = H*.83, u = S/400;
+  const haze = b.createLinearGradient(0,H*.62,0,deck);
+  haze.addColorStop(0,"rgba(255,150,60,0)"); haze.addColorStop(1,"rgba(255,150,60,.16)");
+  b.fillStyle = haze; b.fillRect(0,H*.62,W,deck-H*.62);
+  // layered Seoul riverfront: far, middle, then near buildings
+  const rect = (x,y,bw,bh,c) => { b.fillStyle = c; b.fillRect(x,y,bw,bh); };
+  const windows = (x,y,bw,bh,gx,gy,ww,wh,lit,glow,cool) => {
+    for (let yy = y+gy; yy < y+bh-wh; yy += gy)
+      for (let xx = x+gx*.5; xx < x+bw-ww; xx += gx)
+        if (rnd() < lit) rect(xx, yy, ww, wh, cool && rnd() < .8
+          ? `rgba(185,215,255,${rnd(glow,glow*.4)})` : `rgba(255,${rnd(218,172)|0},${rnd(135,85)|0},${rnd(glow,glow*.4)})`);
+  };
+  const block = (x,w0,h,tone,glow,lit) => { // shaded face plus a darker side for depth
+    const y = deck-h, g = b.createLinearGradient(0,y,0,deck);
+    g.addColorStop(0,tone); g.addColorStop(1,"#211a2c");
+    rect(x,y,w0,h,g); rect(x+w0*.78,y,w0*.22,h,"rgba(0,0,12,.38)");
+    rect(x,y,w0,Math.max(1,.7*u),`rgba(150,165,220,${glow*.45})`);
+    windows(x,y,w0,h,3.1*u,3.3*u,1.6*u,1.5*u,lit,glow);
+  };
+  const apartments = (x,h,tone,glow) => { // a row of matching slab towers
+    const n = 2 + (rnd(3)|0), aw = rnd(15,11)*u;
+    for (let k = 0; k < n; k++) {
+      const ax = x + k*(aw+2.5*u), ah = h*rnd(1.03,.94);
+      block(ax, aw, ah, tone, glow, .48);
+      rect(ax+aw*.46, deck-ah, 1.3*u, ah, "rgba(5,6,18,.8)");        // stair core
+      rect(ax+aw*.25, deck-ah-3*u, aw*.4, 3*u, tone);                // roof room
+      rect(ax+aw*.3, deck-ah-2*u, aw*.3, u, `rgba(255,214,150,${glow})`);
+    }
+    return n*(aw+2.5*u) + rnd(9,3)*u;
+  };
+  const tower = (x,h,tone,glow) => { // office tower with a shaped crown
+    const tw = rnd(21,13)*u, y = deck-h, style = rnd(3)|0;
+    b.fillStyle = tone; b.beginPath();
+    if (style === 0) { b.moveTo(x,y); b.lineTo(x+tw,y-9*u); b.lineTo(x+tw,y); }
+    else if (style === 1) { b.moveTo(x,y); b.quadraticCurveTo(x+tw/2,y-16*u,x+tw,y); }
+    else { b.rect(x+tw*.14,y-6*u,tw*.72,6*u); b.rect(x+tw*.3,y-11*u,tw*.4,5*u); b.rect(x+tw/2-.5*u,y-22*u,u,11*u); }
+    b.fill();
+    const g = b.createLinearGradient(x,0,x+tw,0);
+    g.addColorStop(0,"#27305a"); g.addColorStop(.45,tone); g.addColorStop(1,"#0b0e22");
+    rect(x,y,tw,h,g);
+    windows(x,y,tw,h,2.6*u,3*u,1.7*u,1.1*u,.42,glow,style === 1);
+    for (let xx = x; xx < x+tw; xx += 5.2*u) rect(xx,y,.5*u,h,"rgba(140,170,230,.16)");
+    rect(x,y,tw,1.2*u,`rgba(255,205,135,${glow})`);
+    if (style === 2) dot(x+tw/2-1.2*u, y-23*u, 2.4*u, "#ff4670");
+    return tw + rnd(7,2)*u;
+  };
+  const layer = (tone,glow,base,extra,towers) => {
+    for (let x = -rnd(20)*u; x < W;) {
+      const edge = Math.abs(x/W - .5)*2;
+      const h = (base*rnd(1.3,.75) + (edge > .55 ? rnd(extra) : 0))*u;
+      x += rnd() < towers ? tower(x,h*1.15,tone,glow) : apartments(x,h,tone,glow);
+    }
+  };
+  layer("#12142c", .3, 42, 30, .4);
+  rect(0, deck-60*u, W, 60*u, "rgba(45,30,65,.2)");   // night haze
+  layer("#171a36", .55, 30, 30, .3);
+  layer("#1c1c38", .8, 15, 14, .12);
+  for (let x = 0; x < W; x += rnd(9,4)*u) {            // trees along the bank
+    b.fillStyle = "#0a1014"; b.beginPath(); b.arc(x, deck-u, rnd(4.5,2)*u, 0, 7); b.fill();
+  }
+  // water base
+  const sea = b.createLinearGradient(0,shore,0,H);
+  sea.addColorStop(0,"#0a1030"); sea.addColorStop(1,"#02030c");
+  b.fillStyle = sea; b.fillRect(0,shore,W,H-shore);
+  // golden bridge
+  const span = S*.2, start = W/2 - span/2 - Math.ceil(W/span)*span;
+  b.save(); b.shadowColor = "#ffb23c"; b.shadowBlur = 6*D;
+  b.fillStyle = "#b88a48"; b.fillRect(0,deck,W,3.5*u);
+  b.fillStyle = "#5c4020"; b.fillRect(0,deck+3.5*u,W,4*u);
+  for (let x = start; x < W; x += span) {
+    b.strokeStyle = "#b08444"; b.lineWidth = 3*u;
+    b.beginPath(); b.moveTo(x,shore); b.quadraticCurveTo(x+span/2, deck-4*u, x+span, shore); b.stroke();
+    b.lineWidth = u;
+    for (let i = 1; i < 8; i++) { // struts under the deck
+      const p = i/8, y = (1-p)*(1-p)*shore + 2*p*(1-p)*(deck-4*u) + p*p*shore;
+      b.beginPath(); b.moveTo(x+span*p, deck+6*u); b.lineTo(x+span*p, y); b.stroke();
+    }
+    b.fillStyle = "#76552c"; b.fillRect(x-3.5*u, deck, 7*u, shore-deck);
+    dot(x-2*u, deck-7*u, 4*u, "#dcc594");
+  }
+  for (let x = 2; x < W; x += 7*u) dot(x, deck-2*u, 2*u, "#cbb07a");
+  b.restore();
+}
+
+// mirror the sky, city, bridge and fireworks on the water, with ripples
+function reflect() {
+  const shore = H*.83;
+  w.globalCompositeOperation = "source-over"; w.globalAlpha = 1;
+  w.drawImage(bg, 0, shore*D, W*D, (H-shore)*D, 0, shore, W, H-shore);
+  for (let d = 0; d < H-shore; d += 2) {
+    const src = Math.max(0, shore - d - 16*d*d/H - 2);
+    const dx = Math.sin(d*.45 + t*2.4) * (.6 + d*.045) + Math.sin(d*.13 - t*1.3) * d*.03;
+    w.globalAlpha = .8 - .45*d/(H-shore);
+    w.drawImage(bg, 0, src*D, W*D, 2*D, dx, shore+d, W, 2);
+    w.globalCompositeOperation = "lighter";
+    w.drawImage(fx, 0, src*D, W*D, 2*D, dx, shore+d, W, 2);
+    w.globalCompositeOperation = "source-over";
+  }
+  // moving glints
+  w.fillStyle = "#cfe0ff";
+  for (let i = 0; i < 60; i++) {
+    w.globalAlpha = rnd(.3,.05);
+    w.fillRect(rnd(W), rnd(H,shore), rnd(14,3), 1);
+  }
+}
+
+// Each layer: [size, stars, colours over its life]. One colour per shell, ivory heart and sparkle.
+const shell = (main, core = "ivory", droop = 1, life = 2.1) => ({trail:true, droop, life,
+  layers:[[1,250,[main,main,"ivory"]], [.5,90,[core,core,main]]]});
+const Iv = shell("ivory"), Si = shell("silver"), Au = shell("gold"), Cr = shell("crimson"), Co = shell("coral"),
+  Or = shell("orange"), Te = shell("teal"), Bl = shell("blue","silver"), Pu = shell("purple"), Cy = shell("cyan","blue"),
+  Wi = shell("gold","gold",3,2.8);
+// multi-ring shell: flat circles inside one another, tilted together
+const rings = (main, second) => ({droop:1, life:2.1, trail:true, layers:[
+  [1,90,[main,main,"ivory"],1], [.7,66,[second,second,"ivory"],1], [.42,44,[main,main,second],1], [.2,50,["ivory","ivory",main]]]});
+const R1 = rings("crimson","gold"), R2 = rings("teal","silver"), R3 = rings("purple","cyan"), R4 = rings("gold","coral");
+// [burst time, x, y, radius, shell]; positions are fractions of S
+const SHOW = [
+  // wave one: a quick build
+  [2.4,0,0,.27,Iv], [3.3,-.25,.05,.17,Cy], [3.9,.26,-.08,.2,Pu], [4.6,.02,-.14,.24,R1],
+  [5.3,-.3,-.1,.18,Or], [5.5,.31,.1,.16,Au], [6.1,-.12,.1,.19,R2], [6.3,.18,-.13,.23,Cr],
+  [6.8,-.31,.02,.2,Au], [6.9,.3,.01,.21,Iv], [7.0,.01,-.07,.3,R4],
+  // pause, then one tall shell
+  [10.0,.03,-.13,.29,R3],
+  // wave two: a bigger build
+  [11.1,-.27,.07,.19,Te], [11.4,.28,-.02,.2,Si], [12.1,-.08,-.17,.21,Bl], [12.5,.2,.12,.17,Au],
+  [13.0,-.3,-.12,.22,R1], [13.3,.29,-.15,.2,Pu], [13.6,.02,.02,.28,R2], [14.1,-.24,.15,.16,Co],
+  [14.3,.32,.09,.18,Cr], [14.8,-.1,-.11,.27,R4], [15.0,.22,-.08,.24,Iv], [15.4,-.33,.03,.2,Au],
+  [15.6,.34,-.03,.21,R3], [16.0,.05,.14,.19,Or], [16.2,-.19,-.17,.22,Cr], [16.4,.17,-.18,.21,Si],
+  [16.8,-.28,.12,.2,R2], [17.0,.29,.13,.19,R1], [17.2,.01,-.06,.33,R4],
+  // golden willow finale
+  [18.4,-.27,-.05,.29,Wi], [18.55,.29,-.02,.27,Wi], [18.8,.02,-.13,.36,Wi], [19.0,-.14,.11,.2,Wi], [19.15,.17,.08,.23,Wi]
+];
+
+let embers = [], parts = [], glows = [], next = 0, t = 0, last = performance.now();
+function burst([, x, y, r, shell]) {
+  const cx = W/2 + x*S, cy = H*.4 + y*S, q = S < 500 ? .7 : 1;
+  const life = shell.life;
+  const spin = rnd(6.28), tilt = rnd(1.1,.2);
+  for (const [size, count, cols, flat] of shell.layers) {
+    const n = Math.round(count*q);
+    for (let i = 0; i < n; i++) { // evenly spaced on a sphere
+      const z = flat ? 0 : 1 - 2*(i+.5)/n, m = Math.sqrt(1-z*z), a = flat ? i/n*6.283 + spin : i*2.39996 + spin + rnd(.12,-.12);
+      const v = r*S*size*(flat ? rnd(1.04,.96) : rnd() < .07 ? rnd(1.2,1.05) : rnd(1.05,.87));
+      const lean = flat ? 0 : tilt;
+      const dx = Math.cos(a)*m*v, dy = (Math.sin(a)*m*Math.cos(lean) - z*Math.sin(lean))*v;
+      const ang = Math.atan2(dy,dx), bump = 1 + .045*Math.sin(3*ang + spin) + .03*Math.sin(7*ang - spin); // ragged, still round
+      parts.push({cx, cy, vx:dx*bump, vy:dy*bump,
+        cols, trail:shell.trail, age:0, life:life*rnd(1.15,.82), fall:S*.012*shell.droop*rnd(1.3,.8),
+        size:rnd(10,7) * Math.max(.65, S/750)});
+    }
+  }
+  glows.push({x:cx, r:r*S, color:shell.layers[0][2][0], age:0});
+}
+const spot = (p, age) => {
+  const e = 1 - Math.exp(-2.8*age);
+  return [p.cx + p.vx*e, p.cy + p.vy*e + p.fall*age*age];
+};
+
+function frame(now) {
+  const dt = Math.min((now - last)/1000, .05); last = now; t += dt;
+  if (t >= LOOP) { t = 0; next = 0; parts = []; glows = []; embers = []; }
+  while (next < SHOW.length && SHOW[next][0] <= t) burst(SHOW[next++]);
+
+  const text = t < 2.4 ? String(3 - Math.floor(t/.8)) : t < LOOP - .3 ? MESSAGE : "";
+  if (label.textContent !== text) label.textContent = text;
+
+  // fade old trails, keeping the canvas transparent
+  f.globalCompositeOperation = "destination-out";
+  f.globalAlpha = 1; f.fillStyle = `rgba(0,0,0,${1 - Math.pow(.62, dt*60)})`;
+  f.fillRect(0,0,W,H);
+  f.globalCompositeOperation = "lighter";
+
+  if (t < 2.4) { // rising rocket
+    const p = t/2.4, y = H*.8 - (H*.8 - H*.42) * (1 - (1-p)*(1-p));
+    f.drawImage(sprites.gold, W/2-6+rnd(1,-1), y-6, 12, 12);
+  }
+
+  for (const [at, x, y] of SHOW) { // each later shell climbs before it bursts
+    const p = (t - at + 1) / 1;
+    if (at < 3 || p < 0 || p >= 1) continue;
+    const end = H*.4 + y*S, yy = H*.77 - (H*.77 - end) * (1 - (1-p)*(1-p));
+    f.globalAlpha = .8;
+    f.drawImage(sprites.gold, W/2 + x*S - 4 + Math.sin(p*30), yy-4, 8, 8);
+  }
+
+  parts = parts.filter(p => {
+    if ((p.age += dt) < p.life) return true;
+    if (embers.length < 1800 && rnd() < .4) { // a dying star leaves a falling ember
+      const [x, y] = spot(p, p.life);
+      embers.push({x, y, vx:rnd(8,-8), vy:rnd(22,6), age:0, life:rnd(2.2,.8), color:rnd() < .7 ? "gold" : p.cols[0]});
+    }
+    return false;
+  });
+  embers = embers.filter(m => (m.age += dt) < m.life);
+  for (const m of embers) {
+    m.vy += S*.035*dt; m.x += m.vx*dt; m.y += m.vy*dt;
+    f.globalAlpha = (1 - m.age/m.life) * rnd(.9,.25);
+    f.drawImage(sprites[m.color], m.x-3, m.y-3, 6, 6);
+  }
+  for (const p of parts) {
+    const k = p.age/p.life, col = p.cols[k < .34 ? 0 : k < .62 ? 1 : 2];
+    const [x, y] = spot(p, p.age);
+    const alpha = k < .68 ? 1 : (1-k)/.32;
+    if (p.trail) {
+      const [tx, ty] = spot(p, Math.max(0, p.age - .2));
+      f.globalAlpha = alpha*.45; f.strokeStyle = `rgb(${C[col]})`; f.lineWidth = 1.4;
+      f.beginPath(); f.moveTo(tx,ty); f.lineTo(x,y); f.stroke();
+    }
+    f.globalAlpha = alpha * (k > .72 ? rnd(1,.3) : 1);
+    const z = p.trail ? p.size : p.size*1.2;
+    f.drawImage(sprites[col], x-z/2, y-z/2, z, z);
+  }
+
+  // coloured reflections on the water
+  w.clearRect(0,0,W,H);
+  reflect();
+  w.globalCompositeOperation = "lighter";
+  glows = glows.filter(g => (g.age += dt) < 2.6);
+  for (const g of glows) {
+    const a = Math.min(1, g.age*4) * (1 - g.age/2.6);
+    w.fillStyle = `rgb(${C[g.color]})`;
+    for (let i = 0; i < g.r*.45; i++) {
+      w.globalAlpha = a * rnd(.3,.05);
+      w.fillRect(g.x + (rnd()+rnd()-1)*g.r*1.3, rnd(H, H*.835), rnd(9,2), 1.5);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+addEventListener("resize", () => { scene(); parts = []; glows = []; embers = []; });
+scene();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
